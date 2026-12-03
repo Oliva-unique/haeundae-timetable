@@ -864,11 +864,29 @@ document.addEventListener('keydown', ev => {
   if (ev.key === 'ArrowRight' && i < 5){ st.day = DAYS[i+1]; render(); }
   if (ev.key === 'ArrowLeft' && i > 0){ st.day = DAYS[i-1]; render(); }
 });
-fetch('data.json?v=' + Date.now(), {cache:'no-store'}).then(r => r.ok ? r.json() : Promise.reject()).then(j => {
+/* 시간표 아티팩트의 '인쇄 페이지 열기' 버튼으로 오면 주소(#d=…)에 최신 시간표가 담겨 와요 */
+function useData(j, how){
   if (Array.isArray(j.items)) D = linkMissing(j.items);
   NAMES = j.names || {};
-  if (j.updated) document.getElementById('upd').textContent = '마지막 업데이트 ' + j.updated;
-}).catch(() => { toast('data.json을 불러오지 못해 기본 시간표를 보여 드려요'); }).finally(render);
+  if (j.day && DAYS.includes(j.day)) st.day = j.day;
+  const u = document.getElementById('upd');
+  u.textContent = (how === 'link' ? '방금 시간표에서 보낸 최신 내용' : '저장된 내용') + (j.updated ? ' · ' + j.updated : '');
+}
+async function boot(){
+  const m = location.hash.match(/[#&]d=([^&]+)/);
+  if (m){
+    try {
+      if (!window.LZString) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/lz-string/1.5.0/lz-string.min.js');
+      const j = JSON.parse(LZString.decompressFromEncodedURIComponent(m[1]));
+      useData(j, 'link'); render(); return;
+    } catch(e) { toast('보낸 시간표를 읽지 못해 저장된 내용을 보여 드려요'); }
+  }
+  try { const r = await fetch('data.json?v=' + Date.now(), {cache:'no-store'}); if (!r.ok) throw 0; useData(await r.json(), 'file'); }
+  catch(e) { toast('data.json을 불러오지 못해 기본 시간표를 보여 드려요'); }
+  render();
+}
+boot();
+window.addEventListener('hashchange', boot);
 }
 </script>
 </body>
